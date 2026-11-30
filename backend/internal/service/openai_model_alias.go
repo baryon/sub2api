@@ -141,7 +141,7 @@ func isOpenAIGPT6LunaModel(model string) bool {
 // isOpenAIGPT6CodexCatalogModel reports the GPT-6 families that Codex can select
 // as reasoning models. Bare "gpt-6" stays on Astra.
 func isOpenAIGPT6CodexCatalogModel(model string) bool {
-	return openai.GPT62ModelID(model) != "" || isOpenAIGPT6AstraModel(model) || isOpenAIGPT6SolModel(model) || isOpenAIGPT6LunaModel(model) || openai.IsGPT61TerraModelSpelling(model)
+	return isOpenAIGPT6Model(model) || isOpenAIGPT6SolModel(model) || isOpenAIGPT6LunaModel(model)
 }
 
 func appendUsageBillingModelCandidate(candidates []string, seen map[string]struct{}, model string) []string {

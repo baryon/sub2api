@@ -161,7 +161,7 @@ func (f *AntigravityQuotaFetcher) buildUsageInfo(modelsResp *antigravity.FetchAv
 		}
 
 		// remainingFraction 是剩余比例 (0.0-1.0)，转换为使用率百分比
-		utilization := int((1.0 - modelInfo.QuotaInfo.RemainingFraction) * 100)
+		utilization := (1.0 - modelInfo.QuotaInfo.RemainingFraction) * 100
 
 		info.AntigravityQuota[modelName] = &AntigravityModelQuota{
 			Utilization: utilization,
@@ -261,7 +261,7 @@ func (f *AntigravityQuotaFetcher) applyQuotaSummary(info *UsageInfo, summary *an
 		} else if remaining > 1 {
 			remaining = 1
 		}
-		utilization := int((1.0 - remaining) * 100)
+		utilization := (1.0 - remaining) * 100
 		info.AntigravityQuota[id] = &AntigravityModelQuota{
 			Utilization: utilization,
 			ResetTime:   b.ResetTime,

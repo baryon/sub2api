@@ -102,12 +102,12 @@ func TestBuildUsageInfo_BasicModels(t *testing.T) {
 
 	sonnetQuota := info.AntigravityQuota["claude-sonnet-4-20250514"]
 	require.NotNil(t, sonnetQuota)
-	require.Equal(t, 25, sonnetQuota.Utilization) // (1 - 0.75) * 100 = 25
+	require.Equal(t, 25.0, sonnetQuota.Utilization) // (1 - 0.75) * 100 = 25
 	require.Equal(t, "2026-03-08T12:00:00Z", sonnetQuota.ResetTime)
 
 	geminiQuota := info.AntigravityQuota["gemini-2.5-pro"]
 	require.NotNil(t, geminiQuota)
-	require.Equal(t, 50, geminiQuota.Utilization) // (1 - 0.50) * 100 = 50
+	require.Equal(t, 50.0, geminiQuota.Utilization) // (1 - 0.50) * 100 = 50
 	require.Equal(t, "2026-03-08T15:00:00Z", geminiQuota.ResetTime)
 
 	// AntigravityQuotaDetails
@@ -351,7 +351,7 @@ func TestBuildUsageInfo_FullUtilization(t *testing.T) {
 
 	quota := info.AntigravityQuota["claude-sonnet-4-20250514"]
 	require.NotNil(t, quota)
-	require.Equal(t, 100, quota.Utilization)
+	require.Equal(t, 100.0, quota.Utilization)
 }
 
 func TestBuildUsageInfo_ZeroUtilization(t *testing.T) {
@@ -370,7 +370,31 @@ func TestBuildUsageInfo_ZeroUtilization(t *testing.T) {
 	info := fetcher.buildUsageInfo(modelsResp, "", "", nil)
 	quota := info.AntigravityQuota["claude-sonnet-4-20250514"]
 	require.NotNil(t, quota)
-	require.Equal(t, 0, quota.Utilization)
+	require.Equal(t, 0.0, quota.Utilization)
+}
+
+func TestBuildUsageInfo_PreservesQuotaPrecision(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		remaining float64
+		used      float64
+	}{
+		{name: "below one percent", remaining: 0.99978864, used: 0.021136},
+		{name: "fractional percent", remaining: 0.98016745, used: 1.983255},
+		{name: "below display precision", remaining: 0.99999999, used: 0.000001},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fetcher := &AntigravityQuotaFetcher{}
+			info := fetcher.buildUsageInfo(&antigravity.FetchAvailableModelsResponse{
+				Models: map[string]antigravity.ModelInfo{
+					"claude-sonnet-4-20250514": {QuotaInfo: &antigravity.ModelQuotaInfo{RemainingFraction: tt.remaining}},
+				},
+			}, "", "", nil)
+			quota := info.AntigravityQuota["claude-sonnet-4-20250514"]
+			require.NotNil(t, quota)
+			require.InDelta(t, tt.used, quota.Utilization, 0.00000001)
+		})
+	}
 }
 
 func TestBuildUsageInfo_AICredits(t *testing.T) {
@@ -622,15 +646,15 @@ func TestFetchQuota_MergesRetrieveUserQuotaSummaryAndSkipsDisabledBucket(t *test
 
 	// Active summary buckets are recorded with used-percentage utilization.
 	require.NotNil(t, res.UsageInfo.AntigravityQuota["gemini-5h"])
-	require.Equal(t, 16, res.UsageInfo.AntigravityQuota["gemini-5h"].Utilization)
+	require.InDelta(t, 16.63588, res.UsageInfo.AntigravityQuota["gemini-5h"].Utilization, 0.00000001)
 	require.Equal(t, "2026-10-16T08:59:40Z", res.UsageInfo.AntigravityQuota["gemini-5h"].ResetTime)
 
 	require.NotNil(t, res.UsageInfo.AntigravityQuota["gemini-weekly"])
-	require.Equal(t, 86, res.UsageInfo.AntigravityQuota["gemini-weekly"].Utilization)
+	require.InDelta(t, 86.71125, res.UsageInfo.AntigravityQuota["gemini-weekly"].Utilization, 0.00000001)
 	require.Equal(t, "2026-10-21T00:29:07Z", res.UsageInfo.AntigravityQuota["gemini-weekly"].ResetTime)
 
 	require.NotNil(t, res.UsageInfo.AntigravityQuota["3p-weekly"])
-	require.Equal(t, 100, res.UsageInfo.AntigravityQuota["3p-weekly"].Utilization)
+	require.Equal(t, 100.0, res.UsageInfo.AntigravityQuota["3p-weekly"].Utilization)
 	require.Equal(t, "2026-10-21T00:38:06Z", res.UsageInfo.AntigravityQuota["3p-weekly"].ResetTime)
 
 	// Disabled 3p-5h bucket must not be recorded as a misleading 0% used bar.
@@ -638,9 +662,9 @@ func TestFetchQuota_MergesRetrieveUserQuotaSummaryAndSkipsDisabledBucket(t *test
 
 	// Model-level entries remain available for capability sync and fallback.
 	require.NotNil(t, res.UsageInfo.AntigravityQuota["gemini-4-argon-high"])
-	require.Equal(t, 86, res.UsageInfo.AntigravityQuota["gemini-4-argon-high"].Utilization)
+	require.InDelta(t, 86.71125, res.UsageInfo.AntigravityQuota["gemini-4-argon-high"].Utilization, 0.00000001)
 	require.NotNil(t, res.UsageInfo.AntigravityQuota["claude-opus-5-5-high"])
-	require.Equal(t, 100, res.UsageInfo.AntigravityQuota["claude-opus-5-5-high"].Utilization)
+	require.Equal(t, 100.0, res.UsageInfo.AntigravityQuota["claude-opus-5-5-high"].Utilization)
 
 	// FiveHour and SevenDay progress are populated from active summary buckets.
 	require.NotNil(t, res.UsageInfo.FiveHour)
@@ -796,7 +820,7 @@ func TestFetchQuota_QueriesForwardEndpoint(t *testing.T) {
 		planType        string
 		envOverride     string
 		wantDaily       bool
-		wantUtilization int
+		wantUtilization float64
 		wantGroupUtil   float64
 	}{
 		{

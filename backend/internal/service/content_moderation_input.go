@@ -430,6 +430,7 @@ func collectContentObjectImages(value gjson.Result, images *[]string) {
 	addModerationImage(images, value.Get("image_url.url").String())
 	addModerationImage(images, value.Get("image_url").String())
 	addModerationImage(images, value.Get("url").String())
+	addModerationImage(images, value.Get("source.url").String())
 	addModerationImageData(images, value.Get("source.media_type").String(), value.Get("source.data").String())
 	addModerationImageData(images, value.Get("source.mediaType").String(), value.Get("source.data").String())
 	addModerationImageData(images, value.Get("media_type").String(), value.Get("data").String())

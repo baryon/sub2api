@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/gin-gonic/gin"
@@ -119,12 +120,45 @@ func TestAntigravityRetryLoop_Bare429_OtherRequestStillCools(t *testing.T) {
 }
 
 // A 429 that says when it resets is Google's statement about the account and is
-// applied on every account, as before.
+// applied on every account, as before. A QUOTA_EXHAUSTED 429 now cools the account
+// and switches away at once (no same-account retries), so the loop returns the
+// switch signal instead of the 429 response.
 func TestAntigravityRetryLoop_429WithResetDelay_CoolsEveryAccount(t *testing.T) {
 	setupBare429Test(t)
 	c := newBare429TestContext()
-	body := `{"error":{"code":429,"message":"You have exhausted your capacity on this model. Your quota will reset after 2h.","status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"QUOTA_EXHAUSTED","metadata":{"quotaResetDelay":"2h0m0s"}}]}}`
 
-	require.True(t, runBare429Loop(t, c, bare429Account(13), body, true))
-	require.True(t, runBare429Loop(t, c, bare429Account(6), body, true))
+	require.True(t, runBare429Loop(t, c, bare429Account(13), quotaExhaustedAntigravity429Body, true))
+	require.True(t, runBare429Loop(t, c, bare429Account(6), quotaExhaustedAntigravity429Body, true))
+}
+
+func TestAntigravityGatewayService_ForwardClaude_SignatureRetryPreservesQuotaFailure(t *testing.T) {
+	setupBare429Test(t)
+	const model = "claude-sonnet-4-5"
+	body := []byte(`{"model":"claude-sonnet-4-5","max_tokens":2048,"thinking":{"type":"enabled","budget_tokens":1024},"messages":[{"role":"user","content":"hello"}]}`)
+	c, _ := newAntigravityCompatContext(http.MethodPost, "/v1/messages", body)
+	account := newAntigravityCompatAccount(AccountTypeOAuth)
+	account.Credentials["model_mapping"] = map[string]any{model: model}
+	upstream := &queuedHTTPUpstreamStub{responses: []*http.Response{
+		{
+			StatusCode: http.StatusBadRequest,
+			Body:       io.NopCloser(strings.NewReader(`{"error":{"code":400,"message":"Corrupted thought signature."}}`)),
+		},
+		{
+			StatusCode: http.StatusTooManyRequests,
+			Header:     http.Header{"Retry-After": []string{"7200"}},
+			Body:       io.NopCloser(strings.NewReader(quotaExhaustedAntigravity429Body)),
+		},
+	}}
+	svc := newAntigravityCompatService(config.GatewayConfig{}, upstream)
+
+	result, err := svc.Forward(context.Background(), c, account, body, true)
+
+	require.Nil(t, result)
+	var failover *UpstreamFailoverError
+	require.ErrorAs(t, err, &failover)
+	require.Equal(t, http.StatusTooManyRequests, failover.StatusCode)
+	require.Equal(t, "7200", failover.ResponseHeaders.Get("Retry-After"))
+	require.Equal(t, quotaExhaustedAntigravity429Body, string(failover.ResponseBody))
+	require.True(t, failover.ForceCacheBilling)
+	require.Len(t, upstream.requestBodies, 2)
 }

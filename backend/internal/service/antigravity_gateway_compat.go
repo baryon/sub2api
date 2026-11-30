@@ -425,6 +425,9 @@ func (s *AntigravityGatewayService) buildAntigravityCompatGeminiBodyWithThoughts
 			return nil, err
 		}
 		body = ensureGeminiFunctionCallThoughtSignatures(body)
+		if s.settingService != nil && s.settingService.cfg != nil && s.settingService.cfg.Gateway.AntigravityGeminiOmitIncludeThoughts {
+			includeThoughts = false
+		}
 		body = applyGeminiCompatThinkingConfig(body, claudeBody, mappedModel, includeThoughts)
 		body, err = injectIdentityPatchToGeminiRequest(body)
 		if err != nil {
