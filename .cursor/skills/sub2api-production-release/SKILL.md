@@ -1,12 +1,12 @@
 ---
 name: sub2api-production-release
 description: >-
-  Deploy or recover sub2api.chainbow.io on akiba. Use for 上线吧, 上线, 发布,
+  Deploy or recover sub2api.chainbow.io on the production host. Use for 上线吧, 上线, 发布,
   发布新版, 部署, 部署更新, 恢复, deploy, production deploy, rebuild, VERSION bump
-  on the server, docker compose on 122.208.117.197, docker-compose.local.yml,
+  on the server, docker compose on 172.237.28.215, docker-compose.local.yml,
   Cloudflare 525, or any question about how this fork is shipped. Do not
   follow README.md / deploy/README.md / deploy/DOCKER.md compose examples
-  on akiba — those describe generic self-host, not this production stack.
+  on the production host — those describe generic self-host, not this production stack.
 ---
 
 # Production release (sub2api.chainbow.io)
@@ -19,11 +19,11 @@ This is the baryon/chainbow fork, not upstream Weishaw. Product fixes are server
 
 ## Iron rules
 
-1. On akiba, compose is **only** `docker compose …` with **no** `-f`. Never `-f docker-compose.local.yml`, `dev.yml`, or `standalone.yml` — not for `up`, not for `ps`, not for `images`, not for `logs`.
+1. On the production host, compose is **only** `docker compose …` with **no** `-f`. Never `-f docker-compose.local.yml`, `dev.yml`, or `standalone.yml` — not for `up`, not for `ps`, not for `images`, not for `logs`.
 2. Run compose only in `/home/deploy/sub2api/deploy` after `unset COMPOSE_FILE`, so untracked `docker-compose.override.yml` auto-merges.
-3. Do not run compose from the laptop repo. `ssh -p 220 -o BatchMode=yes` + a heredoc. Do not `ssh -tt`.
-4. Upstream README / `deploy/README.md` / `deploy/DOCKER.md` recommend `docker-compose.local.yml`. That is **generic self-host**, not akiba. Ignore those examples on this host.
-5. `docker compose -f docker-compose.local.yml ps` on akiba still lists the live containers (same names). That does **not** mean local.yml is the production stack. Using it for `up` stops the live stack.
+3. Do not run compose from the laptop repo. `ssh -o BatchMode=yes` + a heredoc. Do not `ssh -tt`.
+4. Upstream README / `deploy/README.md` / `deploy/DOCKER.md` recommend `docker-compose.local.yml`. That is **generic self-host**, not the production host. Ignore those examples on this host.
+5. `docker compose -f docker-compose.local.yml ps` on the production host still lists the live containers (same names). That does **not** mean local.yml is the production stack. Using it for `up` stops the live stack.
 6. Do not `down -v`, delete `deploy/data/`, or run `./deploy/docker-deploy.sh`.
 
 ## Production facts
@@ -31,8 +31,8 @@ This is the baryon/chainbow fork, not upstream Weishaw. Product fixes are server
 | Item | Value |
 | --- | --- |
 | Public URL | `https://sub2api.chainbow.io` |
-| SSH | `ssh -p 220 deploy@122.208.117.197` |
-| Host | `akiba` / `akiba.chainbow.io` (same key as the IP) |
+| SSH | `ssh deploy@172.237.28.215` |
+| Host | production host `172.237.28.215` (SSH port 22). Migrated from `akiba` (122.208.117.197) on 2026-12-01; akiba keeps a stopped copy only — never deploy there |
 | User | `deploy` |
 | Repo | `/home/deploy/sub2api` |
 | Origin | `git@github.com:baryon/sub2api.git` |
@@ -54,7 +54,7 @@ Override vs `local.yml` (why `-f` is fatal):
 | App / PG / Redis data | `./data/{sub2api,postgres,redis}` | `./data`, `./postgres_data`, `./redis_data` |
 | Network | `10.88.100.0/24` + external `shared` | auto IPAM from Docker default pool |
 
-Default pool on this host is `10.0.0.0/8` and is exhausted. Auto IPAM fails with `all predefined address pools have been fully subnetted`.
+Keep the fixed subnet. On the old host the default pool `10.0.0.0/8` was exhausted and auto IPAM failed with `all predefined address pools have been fully subnetted`.
 
 ## Local: commit and push
 
@@ -76,10 +76,10 @@ Frontend is embedded in the Go image. A code change is not live until the server
 
 ## Server: pull and rebuild
 
-This is the **only** allowed compose invocation on akiba.
+This is the **only** allowed compose invocation on the production host.
 
 ```bash
-ssh -p 220 -o BatchMode=yes deploy@122.208.117.197 'bash -s' << 'REMOTE'
+ssh -o BatchMode=yes deploy@172.237.28.215 'bash -s' << 'REMOTE'
 set -euo pipefail
 unset COMPOSE_FILE
 cd /home/deploy/sub2api
@@ -109,7 +109,7 @@ Do not report success until all of these pass. `pg_isready` inside Postgres is *
 5. Server HEAD matches the commit just pushed.
 
 ```bash
-ssh -p 220 -o BatchMode=yes deploy@122.208.117.197 \
+ssh -o BatchMode=yes deploy@172.237.28.215 \
   'docker exec sub2api wget -q -T 5 -O - http://localhost:8080/health'
 curl -fsS https://sub2api.chainbow.io/health
 ```
@@ -133,7 +133,7 @@ flowchart TD
 The app is on `shared` with many other stacks. Hostname `postgres` then hits the **wrong** database. Postgres can still look `healthy` via localhost `pg_isready`.
 
 ```bash
-ssh -p 220 -o BatchMode=yes deploy@122.208.117.197 'bash -s' << 'REMOTE'
+ssh -o BatchMode=yes deploy@172.237.28.215 'bash -s' << 'REMOTE'
 set -euo pipefail
 unset COMPOSE_FILE
 cd /home/deploy/sub2api/deploy
@@ -149,7 +149,7 @@ Then re-run **Mandatory verify**. Do not change `POSTGRES_PASSWORD` to "fix" aut
 ## Forbidden (this took production down on 2026-08-20)
 
 ```bash
-# All of these are forbidden on akiba, including inspect-only:
+# All of these are forbidden on the production host, including inspect-only:
 docker compose -f docker-compose.local.yml ps
 docker compose -f docker-compose.local.yml images
 docker compose -f docker-compose.local.yml up -d --build
@@ -169,4 +169,4 @@ Also do not:
 
 ## After deploy
 
-Report: local commit SHAs, remote HEAD on `akiba`, container health, postgres/redis network attachment, internal `/health`, and public `/health`. Stop there unless the user asked for log digging.
+Report: local commit SHAs, remote HEAD on the production host, container health, postgres/redis network attachment, internal `/health`, and public `/health`. Stop there unless the user asked for log digging.

@@ -4,14 +4,14 @@ This fork does **not** publish `weishaw/sub2api`. Build the application image fr
 
 Postgres and Redis still use public images (`postgres:18-alpine`, `redis:8-alpine`).
 
-## This fork's production (akiba / sub2api.chainbow.io)
+## This fork's production (172.237.28.215 / sub2api.chainbow.io)
 
 Do **not** use `docker-compose.local.yml` on that host. Production is `docker-compose.yml` plus untracked `docker-compose.override.yml`.
 
 Follow [`.cursor/skills/sub2api-production-release/SKILL.md`](../.cursor/skills/sub2api-production-release/SKILL.md). Short form:
 
 ```bash
-ssh -p 220 -o BatchMode=yes deploy@122.208.117.197 'bash -s' << 'REMOTE'
+ssh -o BatchMode=yes deploy@172.237.28.215 'bash -s' << 'REMOTE'
 set -euo pipefail
 unset COMPOSE_FILE
 cd /home/deploy/sub2api
@@ -21,9 +21,9 @@ docker compose up -d --build
 REMOTE
 ```
 
-## Generic self-host (not akiba)
+## Generic self-host (not production)
 
-`docker-compose.local.yml` is for a fresh checkout with `./data`, `./postgres_data`, `./redis_data`. It shares container names with production but **not** data dirs or networks. Never point it at akiba.
+`docker-compose.local.yml` is for a fresh checkout with `./data`, `./postgres_data`, `./redis_data`. It shares container names with production but **not** data dirs or networks. Never point it at the production host.
 
 ```bash
 cd deploy
