@@ -491,6 +491,9 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 			return
 		}
 		commitHandshakeTurnState()
+		if stripped, ok := stripOpenAISafetyReviewDetailsForClient(message); ok {
+			message = stripped
+		}
 		frame := make([]byte, 0, len(message)+8)
 		frame = append(frame, "data: "...)
 		frame = append(frame, message...)
@@ -831,7 +834,7 @@ readLoop:
 		}
 
 		commitHandshakeTurnState()
-		c.Data(http.StatusOK, "application/json", finalResponse)
+		c.Data(http.StatusOK, "application/json", stripOpenAISafetyReviewDetailsFromFailedResponseForClient(finalResponse))
 	} else {
 		flushStreamWriter(true)
 	}

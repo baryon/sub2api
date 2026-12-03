@@ -5,16 +5,31 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	coderws "github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
-func copyFailoverResponseHeaders(c *gin.Context, headers http.Header) {
-	copyFailoverRetryAfter(c, headers)
+func applyFailoverResponseHeaders(c *gin.Context, failoverErr *service.UpstreamFailoverError, cfg *config.Config) {
+	if c == nil || failoverErr == nil {
+		return
+	}
+	applyRateLimitRetryAfter(c, failoverErr, cfg)
+	if failoverErr.Platform == service.PlatformDeepSeek && failoverErr.StatusCode == http.StatusPaymentRequired {
+		// Preserve DeepSeek's billing cooldown alongside its 402 response.
+		if seconds, ok := service.UpstreamRateLimitRetryAfterSeconds(http.StatusTooManyRequests, failoverErr.ResponseHeaders, nil, service.DownstreamRetryAfterMaxSeconds(cfg)); ok {
+			c.Header("Retry-After", strconv.Itoa(seconds))
+		}
+	}
+	copyFailoverRequestIDs(c, failoverErr.ResponseHeaders)
+}
+
+func copyFailoverRequestIDs(c *gin.Context, headers http.Header) {
 	if c == nil || headers == nil {
 		return
 	}

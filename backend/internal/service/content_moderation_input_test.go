@@ -307,3 +307,18 @@ func TestExtractContentModerationInput_AnthropicURLImageSources(t *testing.T) {
 		})
 	}
 }
+
+func TestExtractContentModerationInputFast_ResponsesCompactionWithImagesDisabled(t *testing.T) {
+	body := []byte(`{"input":[
+		{"role":"user","content":"current request"},
+		{"role":"user","content":"<system-reminder>harness notice</system-reminder>"},
+		{"type":"function_call_output","output":{"text":"tool text","image_url":"https://example.com/tool.png"}},
+		{"type":"compaction_trigger"}
+	]}`)
+
+	content, keywords := extractContentModerationInputFast(ContentModerationProtocolOpenAIResponses, body, true, false)
+	require.Contains(t, content.Text, "current request")
+	require.Contains(t, content.Text, "tool text")
+	require.Empty(t, content.Images)
+	require.Equal(t, extractContentModerationKeywordText(ContentModerationProtocolOpenAIResponses, body), keywords)
+}

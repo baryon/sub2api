@@ -78,16 +78,20 @@ func TestOpenAIFailoverExhaustedMapsDeepSeek402ToBillingError(t *testing.T) {
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 
 	(&OpenAIGatewayHandler{}).handleFailoverExhausted(c, &service.UpstreamFailoverError{
-		Platform:        service.PlatformDeepSeek,
-		StatusCode:      http.StatusPaymentRequired,
-		ResponseBody:    []byte(`{"error":{"message":"insufficient balance"}}`),
-		ResponseHeaders: http.Header{"X-Deepseek-Request-Id": []string{"ds-payment-402"}},
+		Platform:     service.PlatformDeepSeek,
+		StatusCode:   http.StatusPaymentRequired,
+		ResponseBody: []byte(`{"error":{"message":"insufficient balance"}}`),
+		ResponseHeaders: http.Header{
+			"X-Deepseek-Request-Id": []string{"ds-payment-402"},
+			"Retry-After":           []string{"30"},
+		},
 	}, false)
 
 	require.Equal(t, http.StatusPaymentRequired, recorder.Code)
 	require.Equal(t, "billing_error", gjson.Get(recorder.Body.String(), "error.type").String())
 	require.Contains(t, gjson.Get(recorder.Body.String(), "error.message").String(), "insufficient balance")
 	require.Equal(t, "ds-payment-402", recorder.Header().Get("X-Deepseek-Request-Id"))
+	require.Equal(t, "30", recorder.Header().Get("Retry-After"))
 }
 
 func TestMessagesFailoverExhaustedMapsDeepSeek402AndCopiesSafeHeaders(t *testing.T) {
