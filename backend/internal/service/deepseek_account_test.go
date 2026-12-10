@@ -201,7 +201,7 @@ func TestAdminServiceUpdateAccountPreservesAndValidatesDeepSeekIdentity(t *testi
 
 func TestAccountServiceCreateAndUpdateUseDeepSeekIdentityValidation(t *testing.T) {
 	repo := &upstreamBillingProbeAccountRepo{}
-	svc := NewAccountService(repo, nil)
+	svc := NewAccountService(repo, nil, nil)
 	created, err := svc.Create(context.Background(), CreateAccountRequest{
 		Name:        "deepseek-secondary-service",
 		Platform:    " DEEPSEEK ",

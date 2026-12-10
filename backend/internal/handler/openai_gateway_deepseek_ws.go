@@ -227,7 +227,7 @@ func (h *OpenAIGatewayHandler) responsesDeepSeekWebSocket(
 				return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "billing check failed", err)
 			}
 
-			userRelease, userAcquired, err := h.concurrencyHelper.TryAcquireUserSlotForAPIKey(effectiveTurnCtx, subject.UserID, subject.Concurrency, apiKey.ID)
+			userRelease, userAcquired, err := h.acquireOpenAIWSUserSlot(effectiveTurnCtx, subject, apiKey.ID)
 			if err != nil {
 				return nil, service.NewOpenAIWSClientCloseError(coderws.StatusInternalError, "failed to acquire user concurrency slot", err)
 			}

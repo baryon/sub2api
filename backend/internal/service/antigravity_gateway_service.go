@@ -94,30 +94,29 @@ type AntigravityAccountSwitchError struct {
 	OriginalAccountID int64
 	RateLimitedModel  string
 	IsStickySession   bool // 是否为粘性会话切换（决定是否缓存计费）
-	QuotaExhausted    bool
-	ResponseBody      []byte
-	ResponseHeaders   http.Header
+	upstream429       *UpstreamFailoverError
 }
 
 func (e *AntigravityAccountSwitchError) statusCode() int {
-	if e.QuotaExhausted {
-		return http.StatusTooManyRequests
+	if e.upstream429 != nil {
+		return e.upstream429.StatusCode
 	}
 	return http.StatusServiceUnavailable
-}
-
-func (e *AntigravityAccountSwitchError) failoverError() *UpstreamFailoverError {
-	return &UpstreamFailoverError{
-		StatusCode:        e.statusCode(),
-		ResponseBody:      e.ResponseBody,
-		ResponseHeaders:   e.ResponseHeaders,
-		ForceCacheBilling: e.IsStickySession,
-	}
 }
 
 func (e *AntigravityAccountSwitchError) Error() string {
 	return fmt.Sprintf("account %d model %s rate limited, need switch",
 		e.OriginalAccountID, e.RateLimitedModel)
+}
+
+func (e *AntigravityAccountSwitchError) failoverError() *UpstreamFailoverError {
+	if e.upstream429 != nil {
+		return e.upstream429
+	}
+	return &UpstreamFailoverError{
+		StatusCode:        e.statusCode(),
+		ForceCacheBilling: e.IsStickySession,
+	}
 }
 
 // IsAntigravityAccountSwitchError 检查错误是否为账号切换信号
@@ -137,17 +136,18 @@ func antigravityRetrySwitchToFailover(c *gin.Context, account *Account, retryErr
 	if !ok {
 		return nil
 	}
+	failover := switchErr.failoverError()
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 		ProxyID:            opsUpstreamProxyID(account),
 		ProxyName:          opsUpstreamProxyName(account),
 		Platform:           account.Platform,
 		AccountID:          account.ID,
 		AccountName:        account.Name,
-		UpstreamStatusCode: switchErr.statusCode(),
+		UpstreamStatusCode: failover.StatusCode,
 		Kind:               "failover",
 		Message:            sanitizeUpstreamErrorMessage(retryErr.Error()),
 	})
-	return switchErr.failoverError()
+	return failover
 }
 
 // PromptTooLongError 表示上游明确返回 prompt too long
@@ -288,6 +288,9 @@ func (s *AntigravityGatewayService) handleAntigravityModelRateLimitBeforePolicy(
 		rateLimitDuration = antigravityDefaultRateLimitDuration
 	}
 	resetAt := time.Now().Add(rateLimitDuration)
+	if retryAt := antigravity429RetryAt(statusCode, headers, respBody); retryAt.After(resetAt) {
+		resetAt = retryAt
+	}
 	if !s.setAntigravityModelRateLimits(p.ctx, p.accountRepo, p.account, modelName, p.prefix, statusCode, resetAt, false) {
 		return false
 	}

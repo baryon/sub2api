@@ -888,31 +888,19 @@ func TestRestoreDeepSeekCompactInputForOpenAITargetRestoresOwnedAndPreservesFore
 	require.Equal(t, checkpoint, items[1].Get("content.0.text").String())
 }
 
-type delayedDeepSeekCompactHTTPUpstream struct {
-	HTTPUpstream
-	delay time.Duration
-	resp  *http.Response
-}
-
-func (u *delayedDeepSeekCompactHTTPUpstream) Do(*http.Request, string, int64, int) (*http.Response, error) {
-	time.Sleep(u.delay)
-	return u.resp, nil
-}
-
 func TestForwardDeepSeekRemoteCompactionCommittedKeepaliveUsesResponsesFailureEvent(t *testing.T) {
 	body := deepSeekRemoteCompactTestRequestBody()
 	c, recorder := newDeepSeekRemoteCompactTestContext(t, body)
-	stop := StartOpenAICompactSSEKeepalive(c, time.Millisecond)
+	stop := StartOpenAICompactSSEKeepalive(c, time.Hour)
 	t.Cleanup(stop)
-	svc := newDeepSeekRemoteCompactTestService(nil)
-	svc.httpUpstream = &delayedDeepSeekCompactHTTPUpstream{
-		delay: 10 * time.Millisecond,
+	require.True(t, keepaliveInstance(t, c).beat())
+	svc := newDeepSeekRemoteCompactTestService(&httpUpstreamRecorder{
 		resp: &http.Response{
 			StatusCode: http.StatusBadRequest,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(`{"error":{"message":"bad compact request"}}`)),
 		},
-	}
+	})
 	result, err := svc.Forward(deepSeekCompactTestContext(42), c, deepSeekForwardTestAccount(), body)
 	require.Error(t, err)
 	require.Nil(t, result)

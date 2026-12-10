@@ -322,8 +322,11 @@ func (s *GatewayService) buildUpstreamRequestAnthropicAPIKeyPassthrough(
 	token string,
 ) (*http.Request, []byte, error) {
 	body = stripDeferredToolCacheControl(body)
+	// 与 buildUpstreamRequest 同源的 base 协议化：CN/多协议账号按协议 base 拼
+	// /v1/messages（无 ?beta=true）；classic anthropic 保持
+	// GetBaseURL()+"/v1/messages?beta=true"。认证 / clamp 与本次实际选用的 base 同源。
 	targetURL := claudeAPIURL
-	baseURL := ""
+	baseURL := getAnthropicGatewayBaseURL(account)
 	if account.UsesNativeDeepSeekGateway() && account.IsDeepSeekAPIKey() {
 		root, err := normalizeDeepSeekBaseURL(account.GetDeepSeekBaseURL())
 		if err != nil {
@@ -335,12 +338,16 @@ func (s *GatewayService) buildUpstreamRequestAnthropicAPIKeyPassthrough(
 		}
 		targetURL = strings.TrimRight(validatedURL, "/") + "/anthropic/v1/messages"
 		baseURL = validatedURL
-	} else if baseURL = getAnthropicGatewayBaseURL(account); baseURL != "" {
-		validatedURL, err := s.validateUpstreamBaseURL(baseURL)
+	} else if account.Type == AccountTypeAPIKey {
+		protocolTargetURL, err := s.anthropicUpstreamTargetURL(account, "/v1/messages")
 		if err != nil {
 			return nil, nil, err
 		}
-		targetURL = buildAnthropicMessagesURL(validatedURL)
+		if protocolTargetURL != "" {
+			targetURL = protocolTargetURL
+		} else if account.Platform != PlatformAnthropic {
+			return nil, nil, fmt.Errorf("account %d (%s) has no anthropic base url and cannot default to api.anthropic.com", account.ID, account.Platform)
+		}
 	}
 
 	if !account.UsesNativeDeepSeekGateway() || !account.IsDeepSeekAPIKey() {

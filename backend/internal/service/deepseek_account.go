@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
@@ -24,21 +25,10 @@ func DeepSeekDefaultModelIDs() []string {
 // validation. Account rows never use the synthetic composite platform.
 func normalizeAccountPlatform(platform string) (string, error) {
 	platform = strings.ToLower(strings.TrimSpace(platform))
-	switch platform {
-	case PlatformAnthropic,
-		PlatformOpenAI,
-		PlatformGemini,
-		PlatformAntigravity,
-		PlatformGrok,
-		PlatformDeepSeek,
-		PlatformKimi,
-		PlatformZhipu,
-		PlatformMiniMax,
-		PlatformOpenCodeGo:
+	if domain.IsConcretePlatform(platform) {
 		return platform, nil
-	default:
-		return "", infraerrors.BadRequest("ACCOUNT_PLATFORM_INVALID", "account platform is not supported")
 	}
+	return "", infraerrors.BadRequest("ACCOUNT_PLATFORM_INVALID", "account platform is not supported")
 }
 
 // normalizeAccountCredentialsForPlatform enforces provider-specific account

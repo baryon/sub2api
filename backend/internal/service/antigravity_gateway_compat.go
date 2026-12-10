@@ -523,10 +523,11 @@ func antigravityCompatProxyURL(account *Account) string {
 func (s *AntigravityGatewayService) handleAntigravityCompatTransportError(c *gin.Context, account *Account, err error) error {
 	if switchErr, ok := IsAntigravityAccountSwitchError(err); ok {
 		if antigravityCompatSSECommitted(c) {
-			if switchErr.QuotaExhausted {
-				return s.writeMappedAntigravityCompatError(c, account, switchErr.statusCode(), switchErr.ResponseHeaders.Get("x-request-id"), switchErr.ResponseBody)
+			failover := switchErr.failoverError()
+			if failover.StatusCode == http.StatusTooManyRequests {
+				return s.writeMappedAntigravityCompatError(c, account, failover.StatusCode, failover.ResponseHeaders.Get("x-request-id"), failover.ResponseBody)
 			}
-			return s.writeAntigravityCompatError(c, switchErr.statusCode(), "upstream_error", "Upstream account is temporarily unavailable")
+			return s.writeAntigravityCompatError(c, failover.StatusCode, "upstream_error", "Upstream account is temporarily unavailable")
 		}
 		return switchErr.failoverError()
 	}

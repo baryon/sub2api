@@ -689,7 +689,14 @@ func (s *OpenAIGatewayService) forwardDeepSeekResponses(
 
 	// 原生路径早返绕过通用 buildUpstreamRequest。图片 url 别名与工具输出
 	// 提升仍要在这里做，否则 Codex input_image.image_url 会被 DeepSeek 422。
-	body = normalizeDeepSeekResponsesRequestBody(account, body)
+	body, err := normalizeDeepSeekResponsesRequestBody(account, body)
+	if err != nil {
+		var statelessErr *openAIResponsesStatelessFieldError
+		if errors.As(err, &statelessErr) {
+			respondOpenAIStatelessFieldError(c, statelessErr)
+		}
+		return nil, err
+	}
 
 	originalModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	if originalModel == "" {
