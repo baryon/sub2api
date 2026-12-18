@@ -25,6 +25,8 @@ var geminiThinkingVariantSuffixes = []string{
 	"-high",
 	"-medium",
 	"-low",
+	"-minimal",
+	"-max",
 }
 
 var antigravityClaudeTierBaseModels = []string{
@@ -87,6 +89,25 @@ func isAntigravityTieredBaseCandidate(model string) bool {
 		}
 	}
 	return false
+}
+
+// hasGeminiThinkingVariantSuffix 判断模型名是否已经带了思考深度后缀。
+// 已带后缀（包括 -xhigh）的模型名不再参与裸名变体解析，直接走常规映射。
+func hasGeminiThinkingVariantSuffix(model string) bool {
+	_, ok := trimGeminiThinkingTierSuffix(model)
+	return ok
+}
+
+// trimGeminiThinkingTierSuffix 去掉 Gemini 模型 ID 末尾的思考档位后缀，返回 (基础模型名, 是否带后缀)。
+// 比较不区分大小写，返回的基础模型名保留原始大小写；去掉后缀后为空的名字不视为档位变体。
+func trimGeminiThinkingTierSuffix(model string) (string, bool) {
+	lower := strings.ToLower(model)
+	for _, suffix := range geminiThinkingVariantSuffixes {
+		if strings.HasSuffix(lower, suffix) && len(model) > len(suffix) {
+			return model[:len(model)-len(suffix)], true
+		}
+	}
+	return model, false
 }
 
 // geminiThinkingLevelFromBody 从 Gemini 原生请求体推导期望的思考档位（low/medium/high/xhigh）。
