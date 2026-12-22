@@ -34,12 +34,14 @@ var claudeEffortFamilies = []struct {
 	{family: "claude-mythos-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-fable-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-sonnet-4-6", levels: effortLowMediumHighMax},
+	{family: "claude-sonnet-5-6", levels: effortLowMediumHighXHighMax},
 	{family: "claude-sonnet-5-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-sonnet-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-4-8", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-4-7", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-4-6", levels: effortLowMediumHighMax},
 	{family: "claude-opus-4-5", levels: effortLowMediumHigh},
+	{family: "claude-opus-5-6", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-5-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-opus-5", levels: effortLowMediumHighXHighMax},
 	{family: "claude-haiku-5-5", levels: effortLowMediumHighXHighMax},
@@ -56,6 +58,27 @@ var effortRank = map[string]int{
 // IsClaudeModelID reports whether model looks like a Claude / Anthropic ID.
 func IsClaudeModelID(model string) bool {
 	return strings.HasPrefix(normalizeClaudeModelID(model), "claude")
+}
+
+// Claude56ModelID returns the exact 5.6 catalog ID, or an empty string for other models.
+func Claude56ModelID(model string) string {
+	id := normalizeClaudeModelID(model)
+	switch id {
+	case "claude-opus-5-6", "claude-sonnet-5-6":
+		return id
+	}
+	return ""
+}
+
+// PreservesThinkingSignatures identifies models whose signed thinking history
+// must survive request filtering and protocol conversion.
+func PreservesThinkingSignatures(model string) bool {
+	switch normalizeClaudeModelID(model) {
+	case "claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5",
+		"claude-haiku-5-5", "claude-fable-5-2", "claude-mythos-5-2":
+		return true
+	}
+	return false
 }
 
 // IsOpus55 recognizes the official model ID and its provider/date variants.
@@ -174,8 +197,12 @@ func normalizeClaudeModelID(model string) string {
 	id = strings.TrimPrefix(id, "anthropic.")
 	id = strings.TrimSuffix(id, "-thinking")
 	switch id {
+	case "claude-opus-5.6":
+		id = "claude-opus-5-6"
 	case "claude-opus-5.5":
 		id = "claude-opus-5-5"
+	case "claude-sonnet-5.6":
+		id = "claude-sonnet-5-6"
 	case "claude-sonnet-5.5":
 		id = "claude-sonnet-5-5"
 	case "claude-haiku-5.5":
@@ -193,7 +220,7 @@ func trimClaudeDateSuffix(id string) string {
 		return id
 	}
 	suffix := id[len(id)-9:]
-	if suffix[0] != '-' {
+	if suffix[0] != '-' && suffix[0] != '@' {
 		return id
 	}
 	for _, r := range suffix[1:] {

@@ -18,6 +18,11 @@ func TestEffortLevelsForModel(t *testing.T) {
 		{model: "anthropic/claude-sonnet-4-6", want: []string{EffortLow, EffortMedium, EffortHigh, EffortMax}},
 		{model: "claude-opus-5", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
 		{model: "anthropic/claude-opus-5.5", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
+		{model: "claude-opus-5-6", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
+		{model: "anthropic/claude-opus-5.6", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
+		{model: "global.anthropic.claude-opus-5-6", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
+		{model: "claude-sonnet-5-6", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
+		{model: "global.anthropic.claude-sonnet-5-6", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
 		{model: "claude-sonnet-5", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
 		{model: "claude-sonnet-5-5", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
 		{model: "us.anthropic.claude-sonnet-5-5", want: []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}},
@@ -105,5 +110,26 @@ func TestClampEffortForModel(t *testing.T) {
 			t.Parallel()
 			require.Equal(t, tt.want, ClampEffortForModel(tt.model, tt.effort))
 		})
+	}
+}
+
+func TestClaude56ModelID(t *testing.T) {
+	t.Parallel()
+	for model, id := range map[string]string{
+		"claude-opus-5-6":                    "claude-opus-5-6",
+		"anthropic/claude-sonnet-5.6":        "claude-sonnet-5-6",
+		"models/claude-opus-5-6-thinking":    "claude-opus-5-6",
+		"claude-sonnet-5-6-20261221":         "claude-sonnet-5-6",
+		"claude-opus-5-6@20261221":           "claude-opus-5-6",
+		"global.anthropic.claude-opus-5-6":   "claude-opus-5-6",
+		"global.anthropic.claude-sonnet-5-6": "claude-sonnet-5-6",
+		"us.anthropic.claude-opus-5-6":       "claude-opus-5-6",
+		"us-gov.anthropic.claude-sonnet-5-6": "claude-sonnet-5-6",
+		"claude-opus-5-5":                    "",
+		"claude-sonnet-5-6-preview":          "",
+		"claude-opus-5-6@latest":             "",
+		"claude-opus-5-60":                   "",
+	} {
+		require.Equal(t, id, Claude56ModelID(model), model)
 	}
 }

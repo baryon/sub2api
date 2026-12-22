@@ -257,6 +257,8 @@ func (g *antigravityStreamRepetitionGuard) observeThinking(delta string) *antigr
 }
 
 type antigravityCompatStreamSession struct {
+	c                           *gin.Context
+	model                       string
 	processor                   *antigravity.StreamingProcessor
 	adapter                     antigravityCompatStreamAdapter
 	writer                      *antigravityClientWriter
@@ -284,6 +286,7 @@ func newAntigravityCompatStreamSession(
 	writer *antigravityClientWriter,
 ) *antigravityCompatStreamSession {
 	return &antigravityCompatStreamSession{
+		model:                       model,
 		processor:                   antigravity.NewStreamingProcessor(model),
 		adapter:                     adapter,
 		writer:                      writer,
@@ -324,6 +327,9 @@ func (s *antigravityCompatStreamSession) finish() (*antigravityStreamResult, err
 	finalEvents, usage := s.processor.Finish()
 	mergeAntigravityCompatUsage(s.usage, usage)
 	s.consumeClaudeEvents(finalEvents)
+	if s.c != nil && s.usage != nil {
+		UpdateOpsCyberPolicyUsage(s.c, s.usage.InputTokens+s.usage.CacheCreationInputTokens+s.usage.CacheReadInputTokens, s.usage.OutputTokens)
+	}
 	if s.repetitionErr != nil {
 		s.adapter.WriteError(s.writer, "repetition_loop_detected")
 		return s.result(false), s.repetitionErr
@@ -382,6 +388,11 @@ func (s *antigravityCompatStreamSession) consumeClaudeData(eventType, payload st
 	}
 	if event.Message != nil {
 		mergeAnthropicUsage(s.usage, event.Message.Usage)
+	}
+	if s.c != nil && isClaudeModelName(s.model) {
+		if MarkClaudeRefusalPayload(s.c, PlatformAntigravity, []byte(payload), s.usage) {
+			UpdateOpsCyberPolicyUsage(s.c, s.usage.InputTokens+s.usage.CacheCreationInputTokens+s.usage.CacheReadInputTokens, s.usage.OutputTokens)
+		}
 	}
 	if event.Delta != nil {
 		switch event.Delta.Type {
@@ -520,6 +531,7 @@ func (s *AntigravityGatewayService) handleAntigravityCompatStreamWithTiming(
 		c.Status(http.StatusOK)
 	}
 	session := newAntigravityCompatStreamSession(originalModel, startTime, adapter, writer)
+	session.c = c
 	// A header-wait keepalive has already committed this response. Empty or
 	// failed streams must now report an SSE error rather than request failover.
 	session.preContentKeepaliveSent = IsResponseCommitted(c) && c.Writer.Written()

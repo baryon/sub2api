@@ -447,6 +447,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 					safePayloadString = string(safePayload)
 				}
 				observer.ObserveOpenAI(safePayload, strings.TrimSpace(gjson.GetBytes(safePayload, "type").String()))
+				MarkOpenAIUpstreamSafetyEvent(c, http.StatusOK, safePayload, requestID)
 				usageOnlyChunk := isOpenAIChatUsageOnlyStreamChunk(safePayloadString)
 				if u := extractCCStreamUsage(safePayloadString); u != nil {
 					usage = *u
@@ -728,6 +729,7 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 		observer = beginUpstreamResponseModelObservation(c)
 	}
 	observer.ObserveOpenAI(respBody, strings.TrimSpace(gjson.GetBytes(respBody, "type").String()))
+	MarkOpenAIUpstreamSafetyEvent(c, resp.StatusCode, respBody, requestID)
 
 	var usage OpenAIUsage
 	if parsedUsage, ok := extractOpenAIUsageFromJSONBytes(respBody); ok {
